@@ -8,6 +8,7 @@ const studentLinks = [
   { id: 'performance', label: 'Performance', icon: '📈' },
   { id: 'learning', label: 'Learning', icon: '🧠' },
   { id: 'profile', label: 'Profile', icon: '👤' },
+  { id: 'feedback', label: 'Feedback', icon: '💬' },
 ]
 
 const adminLinks = [{ id: 'admin', label: 'Dashboard', icon: '📊' }]

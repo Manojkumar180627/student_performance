@@ -270,34 +270,9 @@ export default function Login({ onLogin }) {
               <div style={{ fontFamily: T.ffD, fontSize: '1.2rem', fontWeight: 800, marginBottom: 4, color: T.text }}>
                 {tab === 'signin' ? 'Welcome back' : 'Create your BITSATHY account'}
               </div>
-              <div style={{ color: T.text, fontSize: '0.8rem', marginBottom: 20, lineHeight: 1.5, opacity: 0.8 }}>
-                Use your `@bitsathy.ac.in` email. Admin emails should look like `name@bitsathy.ac.in`.
-                Student emails should look like `name.al23@bitsathy.ac.in`.
-              </div>
 
-              <div
-                style={{
-                  marginBottom: 16,
-                  padding: '12px 13px',
-                  borderRadius: 12,
-                  background: 'rgba(6,182,212,.08)',
-                  border: '1px solid rgba(6,182,212,.18)',
-                  color: T.text,
-                  fontSize: '0.77rem',
-                  lineHeight: 1.55,
-                }}
-              >
-                <div style={{ fontWeight: 800, color: T.p600, marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span>🚀</span> Firestore Setup Required
-                </div>
-                <div style={{ opacity: 0.8, fontWeight: 500 }}>
-                  1. Visit Firebase Console and **Create Firestore Database**.<br/>
-                  2. Set rules to allow users to read/write their own profiles.<br/>
-                  3. Sign up with a new `@bitsathy.ac.in` email to auto-create the collections.
-                </div>
-              </div>
 
-              <Field label="College Email" value={email} onChange={e => setEmail(e.target.value)} placeholder="naveen.al23@bitsathy.ac.in" />
+              <Field label="College Email" value={email} onChange={e => setEmail(e.target.value)} placeholder="manojkumar.al23@bitsathy.ac.in" />
               <Field label="Password" type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter your password" />
               {tab === 'signup' && (
                 <Field label="Confirm Password" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} placeholder="Repeat password" />

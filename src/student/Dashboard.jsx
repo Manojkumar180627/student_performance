@@ -3,6 +3,7 @@ import { T, card } from '../shared/Theme'
 import useResponsive from '../shared/useResponsive'
 import { generateHeatmap, getStudentProfile, RISK_META, buildTrendData, getStudentSkills, getStudentAchievements, buildPlanner } from '../shared/Data'
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
+import { addFeedback } from '../shared/store'
 
 // ─── Stat card ─────────────────────────────────────────────────────────────
 function StatCard({ icon, value, label, delta, deltaUp, color }) {
@@ -132,6 +133,33 @@ export default function StudentDashboard({ user }) {
   const planner = useMemo(() => buildPlanner(student), [student])
   const trendData = useMemo(() => buildTrendData(student), [student])
   const riskMeta = RISK_META[student.risk] || RISK_META.Medium
+
+  const [feedbackText, setFeedbackText] = useState('')
+  const [rating, setRating] = useState(5)
+  const [submitting, setSubmitting] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
+
+  const handleFeedback = async () => {
+    if (!feedbackText.trim()) return
+    setSubmitting(true)
+    try {
+      await addFeedback({
+        studentName: student.name,
+        studentReg: student.reg,
+        studentDept: student.dept,
+        text: feedbackText,
+        rating,
+        uid: user.uid,
+      })
+      setSubmitted(true)
+      setFeedbackText('')
+      setTimeout(() => setSubmitted(false), 3000)
+    } catch (error) {
+      console.error('Feedback failed:', error)
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   // Mocked Academic Data
   const academic = {
@@ -338,7 +366,6 @@ export default function StudentDashboard({ user }) {
 
         </div>
       </div>
-
     </div>
   )
 }

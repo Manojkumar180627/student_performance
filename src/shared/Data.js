@@ -17,7 +17,14 @@ const LEARN_CARDS = [
   { id: 6, icon: '☕', title: 'Java Fundamentals', desc: 'OOP, collections, multi-threading, and Spring Framework basics.', prog: 35, color: 'rgba(239,68,68,0.10)', url: 'https://www.geeksforgeeks.org/java/', label: 'Learn Java', category: 'Languages' },
 ]
 
-const SUBJECTS = ['Maths', 'Physics', 'DBMS', 'OS', 'Networks', 'Java']
+const SUBJECTS = [
+  '22AM601 Natural Language Processing', 
+  '22AM602 Computer Vision and Digital Imaging', 
+  '22AM603 Deep Learning', 
+  '22AM005 Software Testing and Automation', 
+  '22AM014 Modern Cryptography', 
+  '22AM034 Business Intelligence'
+]
 const ROADMAP_TOPICS = [
   'Master Arrays & Strings',
   'Trees, Graphs & Recursion',

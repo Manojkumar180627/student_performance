@@ -1,7 +1,10 @@
 import {
+  addDoc,
   collection,
   doc,
   onSnapshot,
+  orderBy,
+  query,
   serverTimestamp,
   updateDoc,
 } from 'firebase/firestore'
@@ -44,3 +47,27 @@ export const updateUserProfile = async (profile, payload) => {
     updatedAt: serverTimestamp(),
   })
 }
+
+export const addFeedback = async (feedbackData) => {
+  await addDoc(collection(db, 'feedback'), {
+    ...feedbackData,
+    createdAt: serverTimestamp(),
+  })
+}
+
+export const subscribeToFeedback = (onValue, onError) =>
+  onSnapshot(
+    query(collection(db, 'feedback'), orderBy('createdAt', 'desc')),
+    snapshot => {
+      const feedback = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data(),
+        createdAt: doc.data().createdAt?.toDate()?.toISOString() || new Date().toISOString(),
+      }))
+      onValue(feedback)
+    },
+    error => {
+      console.warn('Unable to subscribe to feedback.', error)
+      onError?.(error)
+    }
+  )

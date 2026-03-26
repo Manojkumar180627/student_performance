@@ -132,7 +132,7 @@ export const getFirestoreIssueMessage = error => {
     return 'Firestore database is not created yet. Open Firebase Console, create Firestore Database, and then sign in again.'
   }
   if (code === 'permission-denied' || message.includes('Missing or insufficient permissions')) {
-    return 'Firestore rules are blocking access to the admins or students collections. Publish rules that allow signed-in users to read and write their own document.'
+    return 'Firestore rules are blocking access. Ensure your rules allow authenticated users to read and write to the admins, students, and feedback collections.'
   }
   if (code === 'unavailable' || message.includes('offline') || message.includes('client is offline')) {
     return 'Firestore is unavailable right now. Check your internet connection and Firebase project setup.'

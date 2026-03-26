@@ -4,7 +4,7 @@ import { injectKF } from './shared/Theme'
 import { onAuthStateChanged } from 'firebase/auth'
 import { auth } from './shared/firebase'
 import { ensureUserProfile, signOutFlow } from './shared/auth'
-import { subscribeToStudentProfiles, subscribeToUserProfile, updateUserProfile } from './shared/store'
+import { subscribeToStudentProfiles, subscribeToUserProfile, updateUserProfile, subscribeToFeedback } from './shared/store'
 
 import Login           from './Login'
 import Navbar          from './shared/Navbar'
@@ -14,6 +14,7 @@ import Predict         from './student/Predict'
 import Performance     from './student/Performance'
 import Learning        from './student/Learning'
 import Profile         from './student/Profile'
+import StudentFeedback from './student/Feedback'
 
 // ─── Sample Data for Admin Demo ──────────────────────────────────────────
 // ─── Professional Sample Dataset (30 Students) ──────────────────────────
@@ -68,6 +69,7 @@ export default function App() {
   const [user,       setUser]       = useState(null)   // null = not logged in
   const [activePage, setActivePage] = useState(null)   // current page id
   const [students, setStudents] = useState([])
+  const [feedback, setFeedback] = useState([])
   const isStudent = user?.role === 'student'
 
   const resolveDefaultPage = (role, current) => {
@@ -80,6 +82,7 @@ export default function App() {
   useEffect(() => {
     let unsubscribeProfile = () => {}
     let unsubscribeStudents = () => {}
+    let unsubscribeFeedback = () => {}
 
     const unsubscribeAuth = onAuthStateChanged(auth, async authUser => {
       // If we're already in a demo session, don't let firebase clear it
@@ -117,21 +120,25 @@ export default function App() {
 
         if (profile.role === 'admin' && profile.uid !== 'admin-demo' && profile.email !== 'naveen@bitsathy.ac.in') {
           unsubscribeStudents = subscribeToStudentProfiles(setStudents, () => setStudents([]))
+          unsubscribeFeedback = subscribeToFeedback(setFeedback, () => setFeedback([]))
         } else if (profile.uid === 'admin-demo' || profile.email === 'naveen@bitsathy.ac.in') {
           setStudents(SAMPLE_STUDENTS)
+          setFeedback([])
         } else {
           setStudents([])
+          setFeedback([])
         }
       } catch (error) {
         console.error(error)
       }
     })
 
-    return () => {
-      unsubscribeAuth()
-      unsubscribeProfile()
-      unsubscribeStudents()
-    }
+      return () => {
+        unsubscribeAuth()
+        unsubscribeProfile()
+        unsubscribeStudents()
+        unsubscribeFeedback()
+      }
   }, [])
 
   // Auto-load sample data for demo session
@@ -192,12 +199,13 @@ export default function App() {
   // ── Render page ───────────────────────────────────────────────────────
   const renderPage = () => {
     switch (activePage) {
-      case 'admin':       return <AdminDashboard students={students} />
+      case 'admin':       return <AdminDashboard students={students} feedback={feedback} />
       case 'student':     return <StudentDashboard user={user} />
       case 'predict':     return <Predict user={user} />
       case 'performance': return <Performance user={user} students={students} />
       case 'learning':    return <Learning user={user} />
       case 'profile':     return <Profile user={user} onUpdateStudent={handleUpdateStudent} />
+      case 'feedback':    return <StudentFeedback user={user} />
       default:            return <StudentDashboard user={user} />
     }
   }

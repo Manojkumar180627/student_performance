@@ -199,7 +199,7 @@ function StudentModal({ student: rawStudent, allStudents, onClose }) {
 }
 
 // ─── Admin Dashboard ────────────────────────────────────────────────────────
-export default function AdminDashboard({ students: rawStudents = [] }) {
+export default function AdminDashboard({ students: rawStudents = [], feedback = [] }) {
   const { isMobile, isTablet } = useResponsive()
   const students = useMemo(() => (rawStudents || []).map(s => enrichStudentData(s, rawStudents)), [rawStudents])
   const [search, setSearch] = useState('')
@@ -207,6 +207,25 @@ export default function AdminDashboard({ students: rawStudents = [] }) {
   const [deptFilter, setDeptFilter] = useState('')
   const [batchFilter, setBatchFilter] = useState('')
   const [selected, setSelected] = useState(null)
+  const [view, setView] = useState('overview') // 'overview' or 'feedback'
+  const [lastViewed, setLastViewed] = useState(() => Number(localStorage.getItem('admin_last_feedback_view') || 0))
+  
+  const newFeedbackCount = useMemo(() => {
+    if (view === 'feedback') return 0
+    return feedback.filter(f => new Date(f.createdAt).getTime() > lastViewed).length
+  }, [feedback, lastViewed, view])
+
+  const hasNewFeedback = newFeedbackCount > 0
+
+  const handleViewChange = (newView) => {
+    setView(newView)
+    if (newView === 'feedback') {
+      const now = Date.now()
+      setLastViewed(now)
+      localStorage.setItem('admin_last_feedback_view', String(now))
+    }
+  }
+
   const [showHighRisk, setShowHighRisk] = useState(false)
   const [highRiskDept, setHighRiskDept] = useState('')
   const [barMetric, setBarMetric] = useState('score')
@@ -275,7 +294,38 @@ export default function AdminDashboard({ students: rawStudents = [] }) {
         <div style={{ marginBottom: 28, display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
           <div>
             <h1 style={{ fontFamily: T.ffD, fontSize: isMobile ? '1.5rem' : '1.85rem', fontWeight: 850, color: T.text, marginBottom: 4, letterSpacing: '-0.02em' }}>Academic Intelligence</h1>
-            <p style={{ color: T.text3, fontSize: '0.88rem', fontWeight: 500 }}>{new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })} · Batch 2024 Analysis</p>
+            <div style={{ display: 'flex', gap: 16, marginTop: 8 }}>
+              <button 
+                onClick={() => handleViewChange('overview')}
+                style={{ background: 'none', border: 'none', padding: '4px 0', fontSize: '0.9rem', fontWeight: 700, color: view === 'overview' ? T.p600 : T.text3, borderBottom: view === 'overview' ? `2px solid ${T.p500}` : '2px solid transparent', cursor: 'pointer', transition: 'all .2s' }}
+              >Overview</button>
+              <button 
+                onClick={() => handleViewChange('feedback')}
+                style={{ 
+                  background: 'none', 
+                  border: 'none', 
+                  padding: '4px 0', 
+                  fontSize: '0.9rem', 
+                  fontWeight: 700, 
+                  color: view === 'feedback' ? T.p600 : T.text3, 
+                  borderBottom: view === 'feedback' ? `2px solid ${T.p500}` : '2px solid transparent', 
+                  cursor: 'pointer', 
+                  transition: 'all .2s',
+                  position: 'relative',
+                  ...(hasNewFeedback && view !== 'feedback' ? { animation: 'pulseRed 2s infinite' } : {})
+                }}
+              >
+                Feedback {newFeedbackCount > 0 && <span style={{ padding: '2px 6px', borderRadius: 6, background: '#ef4444', color: 'white', fontSize: '0.65rem', marginLeft: 4 }}>{newFeedbackCount}</span>}
+                {hasNewFeedback && view !== 'feedback' && <span style={{ position: 'absolute', top: -2, right: -8, width: 8, height: 8, borderRadius: '50%', background: '#ef4444', border: '2px solid #fff' }} />}
+              </button>
+            </div>
+            <style>{`
+              @keyframes pulseRed {
+                0% { text-shadow: 0 0 0 rgba(239, 68, 68, 0); }
+                50% { text-shadow: 0 0 8px rgba(239, 68, 68, 0.4); color: #ef4444; }
+                100% { text-shadow: 0 0 0 rgba(239, 68, 68, 0); }
+              }
+            `}</style>
           </div>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
             <div style={{ display: 'flex', gap: 8, marginRight: 8 }}>
@@ -308,156 +358,203 @@ export default function AdminDashboard({ students: rawStudents = [] }) {
         </div>
 
 
-        {/* KPI Row */}
-        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(auto-fit, minmax(210px, 1fr))', gap: 20, marginBottom: 28 }}>
-          {[
-            { icon: '👥', v: String(students.length), l: 'Total Students', d: 'Active Enrollment', c: T.p500 },
-            { icon: '⚠️', v: String(riskCounts.High), l: 'High Risk Students', d: 'Action Required', c: T.danger, click: () => setShowHighRisk(true), trend: '-2% ↓' },
-            { icon: '⭐', v: topStudent?.name || 'N/A', l: 'Top Performer', d: `Score: ${topStudent?.score || 0}`, c: T.accent, click: () => topStudent && setSelected(topStudent) },
-            { icon: '📉', v: lastStudent?.name || 'N/A', l: 'Last Performer', d: `Score: ${lastStudent?.score || 0}`, c: T.danger, click: () => lastStudent && setSelected(lastStudent) },
-            { icon: '✅', v: `${avgAttendance}%`, l: 'Avg Attendance', d: 'Cohort Level', c: T.success },
-          ].map(s => (
-            <div key={s.l} onClick={s.click} style={{ ...card(), padding: '24px', transition: 'all 0.3s ease', position: 'relative', overflow: 'hidden', cursor: s.click ? 'pointer' : 'default', minHeight: 180 }}
-              onMouseEnter={e => { if(s.click) e.currentTarget.style.transform = 'translateY(-5px)'; e.currentTarget.style.borderColor = s.c }}
-              onMouseLeave={e => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.borderColor = T.border }}>
-              <div style={{ position: 'absolute', top: 0, left: 0, width: 4, height: '100%', background: s.c }} />
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}>
-                <div style={{ width: 40, height: 40, borderRadius: 10, background: `${s.c}12`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>{s.icon}</div>
-                {s.trend && (
-                  <div style={{ fontSize: '0.72rem', fontWeight: 800, padding: '4px 8px', borderRadius: 8, background: '#f8fafc', color: T.success }}>{s.trend}</div>
-                )}
-              </div>
-              <div style={{ fontFamily: T.ffD, fontSize: s.v.length > 12 ? '1.2rem' : '1.75rem', fontWeight: 800, color: T.text, lineHeight: 1.2, wordBreak: 'break-word' }}>{s.v}</div>
-              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: T.text3, marginTop: 6, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{s.l}</div>
-              <div style={{ fontSize: '0.68rem', fontWeight: 600, color: T.text3, marginTop: 4 }}>{s.d}</div>
-            </div>
-          ))}
-        </div>
-
-        {/* Charts Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: isMobile || isTablet ? '1fr' : 'repeat(2, 1fr)', gap: 28, marginBottom: 28 }}>
-          <div style={{ ...card(), padding: 24 }}>
-            <div style={{ fontFamily: T.ffD, fontWeight: 800, fontSize: '1.1rem', marginBottom: 24, color: T.text }}>🎯 Risk Distribution</div>
-            <ResponsiveContainer width="100%" height={260}>
-              <PieChart>
-                <Pie data={pieData} cx="50%" cy="50%" innerRadius={60} outerRadius={80} paddingAngle={5} dataKey="value">
-                  {pieData.map((entry, index) => <Cell key={`cell-${index}`} fill={entry.color} />)}
-                </Pie>
-                <Tooltip contentStyle={{ borderRadius: 12, border: 'none', boxShadow: T.shL }} />
-                <Legend iconType="circle" wrapperStyle={{ fontSize: '0.75rem', fontWeight: 700 }} />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-
-          <div style={{ ...card(), padding: 24 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
-              <div style={{ fontFamily: T.ffD, fontWeight: 800, fontSize: '1.1rem', color: T.text }}>📊 Distribution</div>
-              <select value={barMetric} onChange={e => setBarMetric(e.target.value)}
-                style={{ padding: '6px 12px', borderRadius: 10, border: `1px solid ${T.border}`, background: '#fff', fontSize: '0.72rem', fontWeight: 700 }}>
-                <option value="score">AI Score</option>
-                <option value="attendance">Attendance</option>
-              </select>
-            </div>
-            <ResponsiveContainer width="100%" height={260}>
-              <BarChart data={barData[barMetric]}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                <XAxis dataKey="range" tick={{ fill: T.text3, fontSize: 11 }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fill: T.text3, fontSize: 11 }} axisLine={false} tickLine={false} />
-                <Tooltip cursor={{ fill: 'rgba(0,0,0,0.02)' }} />
-                <Bar dataKey="c" fill={T.p500} radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* Student Ranking Table */}
-        <div style={{ ...card(), padding: 0, overflow: 'hidden', marginBottom: 28 }}>
-          <div style={{ padding: '18px 24px', borderBottom: `1px solid ${T.border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 style={{ fontFamily: T.ffD, fontWeight: 800, fontSize: '1.1rem', margin: 0, color: T.text }}>Academic Ranking Table</h3>
-            <div style={{ fontSize: '0.8rem', color: T.p500, fontWeight: 700 }}>{filtered.length} students ranked</div>
-          </div>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr style={{ background: '#f8fafc' }}>
-                  {['Rank', 'Name', 'Dept', 'Attendance', 'Score', 'Status', 'Trend', 'Action'].map(h => (
-                    <th key={h} style={{ padding: '14px 24px', textAlign: 'left', fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', color: T.text2, borderBottom: `1px solid ${T.border}` }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((s, i) => {
-                  const r = RISK_META[s.risk] || RISK_META.Medium
-                  return (
-                    <tr key={s.id} onClick={() => setSelected(s)} style={{ borderBottom: `1px solid ${T.border}`, cursor: 'pointer', transition: 'all 0.2s' }}
-                      onMouseEnter={e => e.currentTarget.style.background = '#fcfcfd'}
-                      onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
-                      <td style={{ padding: '16px 24px', fontSize: '0.85rem', color: T.text, fontWeight: 700 }}>#{i + 1}</td>
-                      <td style={{ padding: '16px 24px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                          <div style={{ width: 34, height: 34, borderRadius: 10, background: DEPT_META[s.dept]?.color || T.p500, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.75rem' }}>{initials(s.name)}</div>
-                          <div style={{ fontSize: '0.9rem', fontWeight: 700, color: T.text }}>{s.name}</div>
-                        </div>
-                      </td>
-                      <td style={{ padding: '16px 24px', fontSize: '0.85rem', color: T.text2 }}>
-                        <span style={{ 
-                          padding: '4px 10px', 
-                          borderRadius: 8, 
-                          background: DEPT_META[s.dept]?.bg || '#f1f5f9', 
-                          color: DEPT_META[s.dept]?.color || T.text2, 
-                          fontWeight: 700,
-                          fontSize: '0.75rem',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 6
-                        }}>
-                          {DEPT_META[s.dept]?.icon} {s.dept}
-                        </span>
-                      </td>
-                      <td style={{ padding: '16px 24px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <div style={{ width: 60, height: 5, background: '#eee', borderRadius: 99 }}>
-                            <div style={{ height: '100%', width: `${s.attend}%`, background: s.attend >= 75 ? T.success : T.danger, borderRadius: 99 }} />
-                          </div>
-                          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: T.text }}>{s.attend}%</span>
-                        </div>
-                      </td>
-                      <td style={{ padding: '16px 24px', fontFamily: T.ffD, fontWeight: 800, color: T.p500 }}>{s.score}</td>
-                      <td style={{ padding: '16px 24px' }}>
-                        <span style={{ padding: '4px 10px', borderRadius: 99, background: r.bg, color: r.color, fontSize: '0.7rem', fontWeight: 800 }}>{s.risk}</span>
-                      </td>
-                      <td style={{ padding: '16px 24px', fontSize: '1.1rem', color: s.score >= 70 ? T.success : T.danger }}>{s.score >= 70 ? '↗' : '↘'}</td>
-                      <td style={{ padding: '16px 24px' }}>
-                        <button style={{ padding: '6px 12px', borderRadius: 8, border: `1px solid ${T.border}`, background: '#fff', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer' }}>View</button>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Footer Leaderboard */}
-        <div style={{ ...card(), padding: 24 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 20 }}>
-            <h3 style={{ fontFamily: T.ffD, fontWeight: 800, fontSize: '1.1rem', margin: 0, color: T.text }}>🏆 Top Performers</h3>
-            <span style={{ fontSize: '0.8rem', color: T.text3 }}>Real-time updates</span>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: 16 }}>
-            {[...students].sort((a, b) => b.score - a.score).slice(0, 3).map((s, i) => (
-              <div key={s.id} onClick={() => setSelected(s)} style={{ padding: 16, borderRadius: 16, border: `1px solid ${T.border}`, display: 'flex', alignItems: 'center', gap: 14, cursor: 'pointer', transition: 'all 0.2s' }}
-                onMouseEnter={e => e.currentTarget.style.borderColor = T.p500}
-                onMouseLeave={e => e.currentTarget.style.borderColor = T.border}>
-                <div style={{ width: 40, height: 40, borderRadius: '50%', background: i === 0 ? 'gold' : i === 1 ? 'silver' : '#cd7f32', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>{i === 0 ? '🥇' : i === 1 ? '🥈' : '🥉'}</div>
-                <div>
-                  <div style={{ fontSize: '0.9rem', fontWeight: 700, color: T.text }}>{s.name}</div>
-                  <div style={{ fontSize: '0.75rem', color: T.text2, fontWeight: 600 }}>Score: {s.score} · {s.dept}</div>
+        {view === 'overview' ? (
+          <>
+            {/* KPI Row */}
+            <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(auto-fit, minmax(210px, 1fr))', gap: 20, marginBottom: 28 }}>
+              {[
+                { icon: '👥', v: String(students.length), l: 'Total Students', d: 'Active Enrollment', c: T.p500 },
+                { icon: '⚠️', v: String(riskCounts.High), l: 'High Risk Students', d: 'Action Required', c: T.danger, click: () => setShowHighRisk(true), trend: '-2% ↓' },
+                { icon: '⭐', v: topStudent?.name || 'N/A', l: 'Top Performer', d: `Score: ${topStudent?.score || 0}`, c: T.accent, click: () => topStudent && setSelected(topStudent) },
+                { icon: '📉', v: lastStudent?.name || 'N/A', l: 'Last Performer', d: `Score: ${lastStudent?.score || 0}`, c: T.danger, click: () => lastStudent && setSelected(lastStudent) },
+                { icon: '✅', v: `${avgAttendance}%`, l: 'Avg Attendance', d: 'Cohort Level', c: T.success },
+              ].map(s => (
+                <div key={s.l} onClick={s.click} style={{ ...card(), padding: '24px', transition: 'all 0.3s ease', position: 'relative', overflow: 'hidden', cursor: s.click ? 'pointer' : 'default', minHeight: 180 }}
+                  onMouseEnter={e => { if(s.click) e.currentTarget.style.transform = 'translateY(-5px)'; e.currentTarget.style.borderColor = s.c }}
+                  onMouseLeave={e => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.borderColor = T.border }}>
+                  <div style={{ position: 'absolute', top: 0, left: 0, width: 4, height: '100%', background: s.c }} />
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}>
+                    <div style={{ width: 40, height: 40, borderRadius: 10, background: `${s.c}12`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>{s.icon}</div>
+                    {s.trend && (
+                      <div style={{ fontSize: '0.72rem', fontWeight: 800, padding: '4px 8px', borderRadius: 8, background: '#f8fafc', color: T.success }}>{s.trend}</div>
+                    )}
+                  </div>
+                  <div style={{ fontFamily: T.ffD, fontSize: s.v.length > 12 ? '1.2rem' : '1.75rem', fontWeight: 800, color: T.text, lineHeight: 1.2, wordBreak: 'break-word' }}>{s.v}</div>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 700, color: T.text3, marginTop: 6, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{s.l}</div>
+                  <div style={{ fontSize: '0.68rem', fontWeight: 600, color: T.text3, marginTop: 4 }}>{s.d}</div>
                 </div>
+              ))}
+            </div>
+
+            {/* Charts Grid */}
+            <div style={{ display: 'grid', gridTemplateColumns: isMobile || isTablet ? '1fr' : 'repeat(2, 1fr)', gap: 28, marginBottom: 28 }}>
+              <div style={{ ...card(), padding: 24 }}>
+                <div style={{ fontFamily: T.ffD, fontWeight: 800, fontSize: '1.1rem', marginBottom: 24, color: T.text }}>🎯 Risk Distribution</div>
+                <ResponsiveContainer width="100%" height={260}>
+                  <PieChart>
+                    <Pie data={pieData} cx="50%" cy="50%" innerRadius={60} outerRadius={80} paddingAngle={5} dataKey="value">
+                      {pieData.map((entry, index) => <Cell key={`cell-${index}`} fill={entry.color} />)}
+                    </Pie>
+                    <Tooltip contentStyle={{ borderRadius: 12, border: 'none', boxShadow: T.shL }} />
+                    <Legend iconType="circle" wrapperStyle={{ fontSize: '0.75rem', fontWeight: 700 }} />
+                  </PieChart>
+                </ResponsiveContainer>
               </div>
-            ))}
+
+              <div style={{ ...card(), padding: 24 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
+                  <div style={{ fontFamily: T.ffD, fontWeight: 800, fontSize: '1.1rem', color: T.text }}>📊 Distribution</div>
+                  <select value={barMetric} onChange={e => setBarMetric(e.target.value)}
+                    style={{ padding: '6px 12px', borderRadius: 10, border: `1px solid ${T.border}`, background: '#fff', fontSize: '0.72rem', fontWeight: 700 }}>
+                    <option value="score">AI Score</option>
+                    <option value="attendance">Attendance</option>
+                  </select>
+                </div>
+                <ResponsiveContainer width="100%" height={260}>
+                  <BarChart data={barData[barMetric]}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                    <XAxis dataKey="range" tick={{ fill: T.text3, fontSize: 11 }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fill: T.text3, fontSize: 11 }} axisLine={false} tickLine={false} />
+                    <Tooltip cursor={{ fill: 'rgba(0,0,0,0.02)' }} />
+                    <Bar dataKey="c" fill={T.p500} radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            {/* Student Ranking Table */}
+            <div style={{ ...card(), padding: 0, overflow: 'hidden', marginBottom: 28 }}>
+              <div style={{ padding: '18px 24px', borderBottom: `1px solid ${T.border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <h3 style={{ fontFamily: T.ffD, fontWeight: 800, fontSize: '1.1rem', margin: 0, color: T.text }}>Academic Ranking Table</h3>
+                <div style={{ fontSize: '0.8rem', color: T.p500, fontWeight: 700 }}>{filtered.length} students ranked</div>
+              </div>
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                  <thead>
+                    <tr style={{ background: '#f8fafc' }}>
+                      {['Rank', 'Name', 'Dept', 'Attendance', 'Score', 'Status', 'Trend', 'Action'].map(h => (
+                        <th key={h} style={{ padding: '14px 24px', textAlign: 'left', fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', color: T.text2, borderBottom: `1px solid ${T.border}` }}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.map((s, i) => {
+                      const r = RISK_META[s.risk] || RISK_META.Medium
+                      return (
+                        <tr key={s.id} onClick={() => setSelected(s)} style={{ borderBottom: `1px solid ${T.border}`, cursor: 'pointer', transition: 'all 0.2s' }}
+                          onMouseEnter={e => e.currentTarget.style.background = '#fcfcfd'}
+                          onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
+                          <td style={{ padding: '16px 24px', fontSize: '0.85rem', color: T.text, fontWeight: 700 }}>#{i + 1}</td>
+                          <td style={{ padding: '16px 24px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                              <div style={{ width: 34, height: 34, borderRadius: 10, background: DEPT_META[s.dept]?.color || T.p500, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.75rem' }}>{initials(s.name)}</div>
+                              <div style={{ fontSize: '0.9rem', fontWeight: 700, color: T.text }}>{s.name}</div>
+                            </div>
+                          </td>
+                          <td style={{ padding: '16px 24px', fontSize: '0.85rem', color: T.text2 }}>
+                            <span style={{ 
+                              padding: '4px 10px', 
+                              borderRadius: 8, 
+                              background: DEPT_META[s.dept]?.bg || '#f1f5f9', 
+                              color: DEPT_META[s.dept]?.color || T.text2, 
+                              fontWeight: 700,
+                              fontSize: '0.75rem',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 6
+                            }}>
+                              {DEPT_META[s.dept]?.icon} {s.dept}
+                            </span>
+                          </td>
+                          <td style={{ padding: '16px 24px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                              <div style={{ width: 60, height: 5, background: '#eee', borderRadius: 99 }}>
+                                <div style={{ height: '100%', width: `${s.attend}%`, background: s.attend >= 75 ? T.success : T.danger, borderRadius: 99 }} />
+                              </div>
+                              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: T.text }}>{s.attend}%</span>
+                            </div>
+                          </td>
+                          <td style={{ padding: '16px 24px', fontFamily: T.ffD, fontWeight: 800, color: T.p500 }}>{s.score}</td>
+                          <td style={{ padding: '16px 24px' }}>
+                            <span style={{ padding: '4px 10px', borderRadius: 99, background: r.bg, color: r.color, fontSize: '0.7rem', fontWeight: 800 }}>{s.risk}</span>
+                          </td>
+                          <td style={{ padding: '16px 24px', fontSize: '1.1rem', color: s.score >= 70 ? T.success : T.danger }}>{s.score >= 70 ? '↗' : '↘'}</td>
+                          <td style={{ padding: '16px 24px' }}>
+                            <button style={{ padding: '6px 12px', borderRadius: 8, border: `1px solid ${T.border}`, background: '#fff', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer' }}>View</button>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Footer Leaderboard */}
+            <div style={{ ...card(), padding: 24 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 20 }}>
+                <h3 style={{ fontFamily: T.ffD, fontWeight: 800, fontSize: '1.1rem', margin: 0, color: T.text }}>🏆 Top Performers</h3>
+                <span style={{ fontSize: '0.8rem', color: T.text3 }}>Real-time updates</span>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: 16 }}>
+                {[...students].sort((a, b) => b.score - a.score).slice(0, 3).map((s, i) => (
+                  <div key={s.id} onClick={() => setSelected(s)} style={{ padding: 16, borderRadius: 16, border: `1px solid ${T.border}`, display: 'flex', alignItems: 'center', gap: 14, cursor: 'pointer', transition: 'all 0.2s' }}
+                    onMouseEnter={e => e.currentTarget.style.borderColor = T.p500}
+                    onMouseLeave={e => e.currentTarget.style.borderColor = T.border}>
+                    <div style={{ width: 40, height: 40, borderRadius: '50%', background: i === 0 ? 'gold' : i === 1 ? 'silver' : '#cd7f32', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>{i === 0 ? '🥇' : i === 1 ? '🥈' : '🥉'}</div>
+                    <div>
+                      <div style={{ fontSize: '0.9rem', fontWeight: 700, color: T.text }}>{s.name}</div>
+                      <div style={{ fontSize: '0.75rem', color: T.text2, fontWeight: 600 }}>Score: {s.score} · {s.dept}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>
+        ) : (
+          <div style={{ ...card(), padding: 28, minHeight: 400 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+              <div style={{ fontFamily: T.ffD, fontWeight: 800, fontSize: '1.2rem', color: T.text }}>Student Feedback History</div>
+              <div style={{ fontSize: '0.82rem', color: T.text3, fontWeight: 600 }}>Total: {feedback.length} submissions</div>
+            </div>
+            
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+              {feedback.length === 0 ? (
+                <div style={{ padding: '60px 0', textAlign: 'center', color: T.text3 }}>
+                  <div style={{ fontSize: '3rem', marginBottom: 12 }}>📬</div>
+                  <div>No feedback submitted yet.</div>
+                </div>
+              ) : (
+                feedback.map(fb => (
+                  <div key={fb.id} style={{ padding: 20, borderRadius: 20, border: `1px solid ${T.border}`, background: '#fff', position: 'relative' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <div style={{ width: 38, height: 38, borderRadius: 12, background: 'rgba(139,92,246,0.1)', color: T.p600, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800 }}>
+                          {initials(fb.studentName)}
+                        </div>
+                        <div>
+                          <div style={{ fontSize: '0.9rem', fontWeight: 700, color: T.text }}>{fb.studentName}</div>
+                          <div style={{ fontSize: '0.72rem', color: T.text3, fontWeight: 600 }}>{fb.studentReg} · {fb.studentDept}</div>
+                        </div>
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <div style={{ display: 'flex', gap: 2, marginBottom: 4 }}>
+                          {[1, 2, 3, 4, 5].map(star => (
+                            <span key={star} style={{ fontSize: '0.8rem', color: star <= fb.rating ? '#f59e0b' : '#e2e8f0' }}>⭐</span>
+                          ))}
+                        </div>
+                        <div style={{ fontSize: '0.68rem', color: T.text3 }}>{new Date(fb.createdAt).toLocaleDateString()}</div>
+                      </div>
+                    </div>
+                    <div style={{ fontSize: '0.88rem', color: T.text, lineHeight: 1.6, background: '#f8fafc', padding: '12px 16px', borderRadius: 12 }}>
+                      "{fb.text}"
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
       </div>
       {showHighRisk && (
